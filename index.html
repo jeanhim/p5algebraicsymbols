@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>代數符號神探 - 小五數學互動遊戲</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 用於合成互動音效 (無需外部音檔) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 圓體字型，增加親和力 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 自訂樣式與動畫 */
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 50%, #E0F2FE 100%);
+            min-height: 100vh;
+            user-select: none; /* 防止手機長按選取文字 */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-eng {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+        }
+
+        /* 互動字元卡片樣式 */
+        .token-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 2.8rem;
+            height: 3.2rem;
+            padding: 0 0.5rem;
+            margin: 0.25rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            border-radius: 1rem;
+            background-color: #ffffff;
+            color: #1E293B;
+            border: 3px solid #E2E8F0;
+            box-shadow: 0 4px 0 #CBD5E1;
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+        }
+
+        @media (min-width: 640px) {
+            .token-btn {
+                min-width: 3.4rem;
+                height: 3.8rem;
+                font-size: 1.85rem;
+                margin: 0.35rem;
+            }
+        }
+
+        /* 懸停與點擊效果 */
+        .token-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            border-color: #60A5FA;
+            background-color: #EFF6FF;
+        }
+
+        .token-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #CBD5E1;
+        }
+
+        /* 學生「圈起來」的選中狀態 */
+        .token-btn.selected {
+            background-color: #FEF08A;
+            border-color: #F59E0B;
+            color: #B45309;
+            box-shadow: 0 4px 0 #D97706;
+        }
+
+        /* 紅色手繪感圓圈標記 */
+        .token-btn.selected::after {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border: 4px solid #EF4444;
+            border-radius: 50% 45% 55% 48% / 48% 52% 45% 50%;
+            pointer-events: none;
+            animation: popCircle 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 批改後的狀態 */
+        .token-btn.correct-ans {
+            background-color: #DCFCE7 !important;
+            border-color: #22C55E !important;
+            color: #15803D !important;
+            box-shadow: 0 4px 0 #16A34A !important;
+        }
+
+        .token-btn.wrong-ans {
+            background-color: #FEE2E2 !important;
+            border-color: #EF4444 !important;
+            color: #B91C1C !important;
+            box-shadow: 0 4px 0 #DC2626 !important;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        .token-btn.missed-ans {
+            background-color: #FEF9C3 !important;
+            border-color: #EAB308 !important;
+            color: #854D0E !important;
+        }
+        
+        .token-btn.missed-ans::after {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border: 4px dashed #22C55E;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* 標點符號不作為按鈕，純顯示 */
+        .punctuation {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            font-weight: 900;
+            color: #64748B;
+            margin: 0 0.15rem;
+        }
+
+        /* 3D 遊戲按鈕樣式 */
+        .game-btn {
+            transition: all 0.15s ease;
+            position: relative;
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2) !important;
+        }
+
+        /* 動畫關鍵影格 */
+        @keyframes popCircle {
+            0% { transform: scale(0.5) rotate(-15deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-4px); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-3 sm:p-6">
+
+    <!-- 頂部導覽與計分板 -->
+    <header class="w-full max-w-3xl bg-white/90 backdrop-blur-md rounded-3xl p-4 shadow-lg border-4 border-sky-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 bg-amber-400 rounded-2xl flex items-center justify-center text-2xl shadow-inner border-2 border-amber-500">
+                🔍
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-black text-sky-900 tracking-wide">代數符號神探</h1>
+                <p class="text-xs sm:text-sm font-bold text-sky-600">小五數學・代數的認識</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3 sm:gap-5">
+            <!-- 題庫模式切換 -->
+            <button id="modeToggleBtn" onclick="toggleQuestionSet()" class="bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold py-2 px-3 rounded-2xl border-2 border-purple-300 text-xs sm:text-sm transition cursor-pointer">
+                📚 目前：全部10題
+            </button>
+
+            <!-- 分數顯示 -->
+            <div class="bg-amber-100 px-4 py-2 rounded-2xl border-2 border-amber-300 flex items-center gap-2">
+                <span class="text-xl">⭐</span>
+                <span class="font-black text-amber-800 text-lg sm:text-xl"><span id="scoreDisplay">0</span> 分</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主遊戲容器 -->
+    <main class="w-full max-w-3xl my-auto py-4">
+        
+        <!-- 1. 開始畫面 (歡迎頁) -->
+        <section id="startScreen" class="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border-4 border-amber-300 text-center">
+            <div class="text-6xl sm:text-7xl mb-4 animate-float">🕵️‍♂️🔢</div>
+            <h2 class="text-2xl sm:text-4xl font-black text-slate-800 mb-3">準備好尋找「代數符號」了嗎？</h2>
+            <p class="text-slate-600 text-base sm:text-lg mb-6 max-w-xl mx-auto leading-relaxed">
+                在數學裡，我們常常用<span class="text-rose-500 font-black">英文字母</span>來代表未知的數量。但要小心喔！有些英文字母只是<span class="text-sky-600 font-bold">單位</span>或<span class="text-purple-600 font-bold">名稱縮寫</span>，並不是代數符號！
+            </p>
+
+            <!-- 遊戲小秘訣卡片 -->
+            <div class="bg-sky-50 rounded-2xl p-4 sm:p-5 mb-8 border-2 border-sky-200 text-left max-w-lg mx-auto">
+                <h3 class="font-black text-sky-800 mb-2 flex items-center gap-2">
+                    <span>💡</span> 神探破案小貼士：
+                </h3>
+                <ul class="space-y-2 text-sm sm:text-base text-slate-700 font-medium">
+                    <li class="flex items-start gap-2">
+                        <span class="text-emerald-500 font-bold">✔</span>
+                        <span>代表<b>「不知道多少的數量」</b>的字母才是代數符號（例如：<span class="font-eng font-bold text-rose-600">N</span> 個學生）。</span>
+                    </li>
+                    <li class="flex items-start gap-2">
+                        <span class="text-rose-500 font-bold">✘</span>
+                        <span>單位（如 <span class="font-eng font-bold">m</span> 公尺、<span class="font-eng font-bold">kg</span> 公斤）和專有名詞（如 <span class="font-eng font-bold">GPS</span>、<span class="font-eng font-bold">MTR</span>）<b>不是</b>代數符號！</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <button onclick="startGame('all')" class="game-btn bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xl py-4 px-8 rounded-2xl shadow-[0_6px_0_#059669] cursor-pointer">
+                    🚀 開始挑戰 (全部 10 題)
+                </button>
+                <button onclick="startGame('new')" class="game-btn bg-sky-500 hover:bg-sky-400 text-white font-black text-xl py-4 px-8 rounded-2xl shadow-[0_6px_0_#0284C7] cursor-pointer">
+                    ✨ 只玩最新 5 題 (第6~10題)
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. 遊戲進行畫面 -->
+        <section id="quizScreen" class="hidden bg-white rounded-3xl p-5 sm:p-8 shadow-xl border-4 border-sky-300">
+            <!-- 進度條與題號 -->
+            <div class="flex items-center justify-between mb-3">
+                <span id="questionBadge" class="bg-sky-100 text-sky-800 font-black px-4 py-1.5 rounded-full text-sm sm:text-base border-2 border-sky-200">
+                    第 1 / 10 題
+                </span>
+                <span id="sourceTag" class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">
+                    📖 課本參考題
+                </span>
+            </div>
+
+            <!-- 進度條視覺 -->
+            <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden mb-6 border border-slate-200">
+                <div id="progressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 10%;"></div>
+            </div>
+
+            <!-- 題目指令 -->
+            <div class="flex items-center gap-2 mb-4">
+                <span class="text-2xl">👉</span>
+                <h2 class="text-lg sm:text-xl font-black text-slate-700">請點擊把句子中的「代數符號」圈起來：</h2>
+            </div>
+
+            <!-- 互動句子作答區 -->
+            <div id="sentenceContainer" class="bg-amber-50/70 border-3 border-dashed border-amber-300 rounded-3xl p-5 sm:p-8 mb-6 flex flex-wrap items-center justify-center min-h-[140px] leading-loose">
+                <!-- 動態生成的字詞按鈕會放在這裡 -->
+            </div>
+
+            <!-- 即時回饋與教學解析區 (作答後顯示) -->
+            <div id="feedbackBox" class="hidden rounded-2xl p-4 sm:p-5 mb-6 border-2 transition-all">
+                <div class="flex items-start gap-3">
+                    <div id="feedbackIcon" class="text-3xl sm:text-4xl">🎉</div>
+                    <div>
+                        <h3 id="feedbackTitle" class="font-black text-lg sm:text-xl mb-1">答對了！太棒了！</h3>
+                        <p id="feedbackText" class="text-sm sm:text-base font-medium leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部操作按鈕區 (置於作答區外，方便手機點擊) -->
+            <div class="flex flex-wrap items-center justify-center gap-4">
+                <button id="clearBtn" onclick="clearSelection()" class="game-btn bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-base sm:text-lg py-3.5 px-6 rounded-2xl shadow-[0_5px_0_#94A3B8] cursor-pointer">
+                    🔄 清除重選
+                </button>
+                
+                <button id="submitBtn" onclick="checkAnswer()" class="game-btn bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-lg sm:text-xl py-3.5 px-10 rounded-2xl shadow-[0_5px_0_#D97706] cursor-pointer">
+                    ⭕ 確定圈好了！
+                </button>
+
+                <button id="nextBtn" onclick="nextQuestion()" class="hidden game-btn bg-emerald-500 hover:bg-emerald-400 text-white font-black text-lg sm:text-xl py-3.5 px-10 rounded-2xl shadow-[0_5px_0_#059669] cursor-pointer">
+                    下一題 ➡️
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 結算畫面 -->
+        <section id="resultScreen" class="hidden bg-white rounded-3xl p-6 sm:p-10 shadow-xl border-4 border-emerald-300 text-center">
+            <div id="resultTrophy" class="text-7xl mb-4 animate-float">🏆</div>
+            <h2 class="text-3xl sm:text-4xl font-black text-slate-800 mb-2">挑戰完成！</h2>
+            <p id="resultComment" class="text-lg font-bold text-emerald-600 mb-6">你已經掌握代數符號的奧秘了！</p>
+
+            <div class="bg-amber-50 rounded-3xl p-6 max-w-md mx-auto mb-8 border-2 border-amber-200">
+                <div class="text-sm font-bold text-amber-700 mb-1">總得分</div>
+                <div class="text-5xl font-black text-amber-500 mb-3"><span id="finalScore">100</span> <span class="text-2xl text-amber-700">/ <span id="maxScore">100</span></span></div>
+                <div class="text-sm font-bold text-slate-600">
+                    答對題數：<span id="correctCount" class="text-emerald-600 font-black">10</span> 題
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <button onclick="restartCurrentMode()" class="game-btn bg-sky-500 hover:bg-sky-400 text-white font-black text-lg py-4 px-8 rounded-2xl shadow-[0_5px_0_#0284C7] cursor-pointer">
+                    🔁 再玩一次
+                </button>
+                <button onclick="goHome()" class="game-btn bg-slate-200 hover:bg-slate-300 text-slate-700 font-black text-lg py-4 px-8 rounded-2xl shadow-[0_5px_0_#94A3B8] cursor-pointer">
+                    🏠 返回主畫面
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾提示 -->
+    <footer class="text-center text-slate-500 text-xs sm:text-sm font-bold py-2">
+        點擊文字或字母即可加上紅圈，再按一次可取消圈選 🖍️
+    </footer>
+
+    <!-- 自訂提示訊息框 (取代 alert) -->
+    <div id="toastMsg" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-800 text-white font-bold px-6 py-3 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50 text-sm sm:text-base">
+        請先圈出你認為是代數符號的字喔！
+    </div>
+
+    <script>
+        /**
+         * 題庫資料結構
+         * tokens: 將句子拆分成可點擊的單元 (字詞、字母、數字或標點)
+         * text: 顯示的文字
+         * isAlgebra: 是否為正確的「代數符號」
+         * isPunctuation: 是否為標點符號 (不可點擊)
+         * explanation: 作答後的數學老師解析
+         */
+        const allQuestions = [
+            // --- 保留原有的 5 條原創題目 (第1~5題) ---
+            {
+                id: 'orig-1',
+                source: '🌟 精選原創題 (第1題)',
+                category: 'set1',
+                tokens: [
+                    { text: '小美' }, { text: '在' },
+                    { text: '7-Eleven', isEng: true },
+                    { text: '便利店' }, { text: '買了' },
+                    { text: 'P', isAlgebra: true, isEng: true },
+                    { text: '支' }, { text: '原子筆' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「7-Eleven」是便利店的商店名稱；「P」代表原子筆的未知數量，所以 P 是代數符號！'
+            },
+            {
+                id: 'orig-2',
+                source: '🌟 精選原創題 (第2題)',
+                category: 'set1',
+                tokens: [
+                    { text: '一個' }, { text: '西瓜' }, { text: '重' },
+                    { text: 'W', isAlgebra: true, isEng: true },
+                    { text: 'kg', isEng: true },
+                    { text: '，', isPunctuation: true },
+                    { text: '比' }, { text: '哈密瓜' }, { text: '重' },
+                    { text: '1.2', isEng: true },
+                    { text: 'kg', isEng: true },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「W」代表西瓜的未知重量，是代數符號；而「kg」是重量單位（公斤），不是代數符號喔！'
+            },
+            {
+                id: 'orig-3',
+                source: '🌟 精選原創題 (第3題)',
+                category: 'set1',
+                tokens: [
+                    { text: '爸爸' }, { text: '用' },
+                    { text: 'USB', isEng: true },
+                    { text: '手指' }, { text: '儲存了' },
+                    { text: 'M', isAlgebra: true, isEng: true },
+                    { text: '張' }, { text: '旅行' }, { text: '相片' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「USB」是電腦連接埠的專有名詞縮寫；「M」代表相片的未知張數，才是代數符號！'
+            },
+            {
+                id: 'orig-4',
+                source: '🌟 精選原創題 (第4題)',
+                category: 'set1',
+                tokens: [
+                    { text: '哥哥' }, { text: '原有' },
+                    { text: 'X', isAlgebra: true, isEng: true },
+                    { text: '元' },
+                    { text: '，', isPunctuation: true },
+                    { text: '買書' }, { text: '用去' },
+                    { text: '45', isEng: true }, { text: '元' }, { text: '後' },
+                    { text: '，', isPunctuation: true },
+                    { text: '還餘' },
+                    { text: 'R', isAlgebra: true, isEng: true },
+                    { text: '元' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '這題有兩個未知數喔！「X」代表原有的金額，「R」代表剩下的金額，兩者都是代數符號！'
+            },
+            {
+                id: 'orig-5',
+                source: '🌟 精選原創題 (第5題)',
+                category: 'set1',
+                tokens: [
+                    { text: '運動場' }, { text: '的' },
+                    { text: 'B', isEng: true }, { text: '區' },
+                    { text: '看台' }, { text: '共有' },
+                    { text: 'H', isAlgebra: true, isEng: true },
+                    { text: '個' }, { text: '座位' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「B區」只是看台的區域代號（就像A座、B座一樣），不是數量；「H」代表座位的未知總數，才是代數符號！'
+            },
+
+            // --- 全新創作的 5 條生活化題目 (第6~10題) ---
+            {
+                id: 'new-6',
+                source: '✨ 最新創作題 (第6題)',
+                category: 'new',
+                tokens: [
+                    { text: '媽媽' }, { text: '把' },
+                    { text: 'T', isAlgebra: true, isEng: true },
+                    { text: 'mL', isEng: true },
+                    { text: '的' }, { text: '鮮奶' }, { text: '平均' }, { text: '倒進' },
+                    { text: '4', isEng: true },
+                    { text: '個' }, { text: '杯子' }, { text: '裡' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「T」代表鮮奶的未知容量，是代數符號；但「mL」是容量單位（毫升），不是代數符號喔！'
+            },
+            {
+                id: 'new-7',
+                source: '✨ 最新創作題 (第7題)',
+                category: 'new',
+                tokens: [
+                    { text: '陳老師' }, { text: '在' },
+                    { text: 'YouTube', isEng: true },
+                    { text: '上傳了' },
+                    { text: 'V', isAlgebra: true, isEng: true },
+                    { text: '條' }, { text: '數學' }, { text: '教學' }, { text: '短片' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「YouTube」是影音網站的專有名稱；「V」代表教學短片的未知數量，才是代數符號！'
+            },
+            {
+                id: 'new-8',
+                source: '✨ 最新創作題 (第8題)',
+                category: 'new',
+                tokens: [
+                    { text: '一塊' }, { text: '長方形' }, { text: '手工紙' }, { text: '長' },
+                    { text: '15', isEng: true },
+                    { text: 'cm', isEng: true },
+                    { text: '，', isPunctuation: true },
+                    { text: '闊' },
+                    { text: 'A', isAlgebra: true, isEng: true },
+                    { text: 'cm', isEng: true },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「15」是已知的數字，「cm」是長度單位（公分/厘米）；只有代表未知闊度的「A」才是代數符號！'
+            },
+            {
+                id: 'new-9',
+                source: '✨ 最新創作題 (第9題)',
+                category: 'new',
+                tokens: [
+                    { text: '圖書館' }, { text: '的' },
+                    { text: 'Wi-Fi', isEng: true },
+                    { text: '今天' }, { text: '共有' },
+                    { text: 'U', isAlgebra: true, isEng: true },
+                    { text: '位' }, { text: '讀者' }, { text: '連線' }, { text: '使用' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '「Wi-Fi」是無線網路技術的名稱；「U」代表連線讀者的未知人數，所以 U 是代數符號！'
+            },
+            {
+                id: 'new-10',
+                source: '✨ 最新創作題 (第10題)',
+                category: 'new',
+                tokens: [
+                    { text: '花店' }, { text: '原有' },
+                    { text: 'F', isAlgebra: true, isEng: true },
+                    { text: '束' }, { text: '玫瑰' },
+                    { text: '，', isPunctuation: true },
+                    { text: '賣出' },
+                    { text: 'G', isAlgebra: true, isEng: true },
+                    { text: '束' }, { text: '後' },
+                    { text: '，', isPunctuation: true },
+                    { text: '還剩' },
+                    { text: '12', isEng: true },
+                    { text: '束' },
+                    { text: '。', isPunctuation: true }
+                ],
+                explanation: '這題也有兩個代數符號！「F」代表原有的花束數量，「G」代表賣出的數量，兩者都是未知數喔！'
+            }
+        ];
+
+        // 遊戲狀態變數
+        let currentMode = 'all'; // 'all' 或 'new'
+        let activeQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let correctCount = 0;
+        let selectedIndices = new Set();
+        let isAnswered = false;
+
+        // 音效合成器 (使用 Tone.js)
+        let synth = null;
+        function initAudio() {
+            if (!synth && window.Tone) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -6;
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!synth) return;
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'pop') {
+                    synth.triggerAttackRelease('C5', '32n', now);
+                } else if (type === 'unpop') {
+                    synth.triggerAttackRelease('A4', '32n', now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                    synth.triggerAttackRelease(['C6'], '8n', now + 0.15);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(['E4', 'Eb4'], '8n', now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                }
+            } catch (e) {
+                // 忽略音訊權限錯誤
+            }
+        }
+
+        // 顯示自訂提示訊息 (取代 alert)
+        function showToast(message) {
+            const toast = document.getElementById('toastMsg');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        // 切換題庫模式按鈕
+        function toggleQuestionSet() {
+            if (currentMode === 'all') {
+                startGame('new');
+            } else {
+                startGame('all');
+            }
+        }
+
+        // 開始遊戲
+        function startGame(mode) {
+            currentMode = mode;
+            if (mode === 'new') {
+                activeQuestions = allQuestions.filter(q => q.category === 'new');
+                document.getElementById('modeToggleBtn').textContent = '✨ 目前：最新5題';
+            } else {
+                activeQuestions = [...allQuestions];
+                document.getElementById('modeToggleBtn').textContent = '📚 目前：全部10題';
+            }
+
+            currentIndex = 0;
+            score = 0;
+            correctCount = 0;
+            updateScoreUI();
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('quizScreen').classList.remove('hidden');
+
+            renderQuestion();
+        }
+
+        // 渲染當前題目
+        function renderQuestion() {
+            isAnswered = false;
+            selectedIndices.clear();
+
+            const q = activeQuestions[currentIndex];
+            
+            // 更新題號與標籤
+            document.getElementById('questionBadge').textContent = `第 ${currentIndex + 1} / ${activeQuestions.length} 題`;
+            document.getElementById('sourceTag').textContent = q.source;
+            
+            // 更新進度條
+            const progressPercent = ((currentIndex + 1) / activeQuestions.length) * 100;
+            document.getElementById('progressBar').style.width = `${progressPercent}%`;
+
+            // 隱藏回饋區，重置按鈕狀態
+            const feedbackBox = document.getElementById('feedbackBox');
+            feedbackBox.classList.add('hidden');
+            document.getElementById('submitBtn').classList.remove('hidden');
+            document.getElementById('clearBtn').classList.remove('hidden');
+            document.getElementById('nextBtn').classList.add('hidden');
+
+            // 生成句子按鈕
+            const container = document.getElementById('sentenceContainer');
+            container.innerHTML = '';
+
+            q.tokens.forEach((token, idx) => {
+                if (token.isPunctuation) {
+                    const span = document.createElement('span');
+                    span.className = 'punctuation';
+                    span.textContent = token.text;
+                    container.appendChild(span);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `token-btn ${token.isEng ? 'font-eng tracking-wide' : ''}`;
+                    btn.textContent = token.text;
+                    btn.dataset.index = idx;
+                    btn.onclick = () => toggleTokenSelection(idx, btn);
+                    container.appendChild(btn);
+                }
+            });
+        }
+
+        // 點擊圈選/取消圈選字詞
+        function toggleTokenSelection(idx, btnElement) {
+            if (isAnswered) return; // 已批改後鎖定
+
+            if (selectedIndices.has(idx)) {
+                selectedIndices.delete(idx);
+                btnElement.classList.remove('selected');
+                playSound('unpop');
+            } else {
+                selectedIndices.add(idx);
+                btnElement.classList.add('selected');
+                playSound('pop');
+            }
+        }
+
+        // 清除目前選取
+        function clearSelection() {
+            if (isAnswered) return;
+            selectedIndices.clear();
+            document.querySelectorAll('.token-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            playSound('unpop');
+        }
+
+        // 檢查答案
+        function checkAnswer() {
+            if (isAnswered) return;
+
+            if (selectedIndices.size === 0) {
+                showToast('請先點擊句子中的字，把代數符號圈起來喔！🖍️');
+                return;
+            }
+
+            isAnswered = true;
+            const q = activeQuestions[currentIndex];
+            
+            // 找出所有正確答案的 index
+            const correctIndices = new Set();
+            q.tokens.forEach((t, idx) => {
+                if (t.isAlgebra) correctIndices.add(idx);
+            });
+
+            // 比對學生的選擇與正確答案
+            let isAllCorrect = (selectedIndices.size === correctIndices.size);
+            if (isAllCorrect) {
+                for (let idx of correctIndices) {
+                    if (!selectedIndices.has(idx)) {
+                        isAllCorrect = false;
+                        break;
+                    }
+                }
+            }
+
+            // 標示每個按鈕的批改結果
+            const buttons = document.querySelectorAll('.token-btn');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                const idx = parseInt(btn.dataset.index);
+                const isSelected = selectedIndices.has(idx);
+                const isActuallyAlgebra = correctIndices.has(idx);
+
+                if (isSelected && isActuallyAlgebra) {
+                    btn.classList.add('correct-ans');
+                } else if (isSelected && !isActuallyAlgebra) {
+                    btn.classList.add('wrong-ans');
+                } else if (!isSelected && isActuallyAlgebra) {
+                    btn.classList.add('missed-ans');
+                }
+            });
+
+            // 顯示回饋解析面板
+            const feedbackBox = document.getElementById('feedbackBox');
+            const feedbackIcon = document.getElementById('feedbackIcon');
+            const feedbackTitle = document.getElementById('feedbackTitle');
+            const feedbackText = document.getElementById('feedbackText');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+
+            if (isAllCorrect) {
+                score += 10;
+                correctCount++;
+                updateScoreUI();
+                playSound('correct');
+
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+                feedbackIcon.textContent = '🎉';
+                feedbackTitle.textContent = '太厲害了！完全正確 (+10分)';
+            } else {
+                playSound('wrong');
+
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+                feedbackIcon.textContent = '💡';
+                feedbackTitle.textContent = '差一點點！看看老師的提示：';
+            }
+
+            feedbackText.textContent = q.explanation;
+
+            // 切換底部按鈕
+            document.getElementById('submitBtn').classList.add('hidden');
+            document.getElementById('clearBtn').classList.add('hidden');
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.classList.remove('hidden');
+            nextBtn.textContent = (currentIndex === activeQuestions.length - 1) ? '🏆 查看成績' : '下一題 ➡️';
+        }
+
+        // 前往下一題或結算
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < activeQuestions.length) {
+                renderQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        // 更新頂部分數
+        function updateScoreUI() {
+            document.getElementById('scoreDisplay').textContent = score;
+        }
+
+        // 顯示結算畫面
+        function showResults() {
+            playSound('win');
+            document.getElementById('quizScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.remove('hidden');
+
+            const maxScore = activeQuestions.length * 10;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('maxScore').textContent = maxScore;
+            document.getElementById('correctCount').textContent = `${correctCount} / ${activeQuestions.length}`;
+
+            const ratio = score / maxScore;
+            const trophy = document.getElementById('resultTrophy');
+            const comment = document.getElementById('resultComment');
+
+            if (ratio === 1) {
+                trophy.textContent = '👑';
+                comment.textContent = '滿分神探！你完全分得清代數符號和英文縮寫了！';
+            } else if (ratio >= 0.7) {
+                trophy.textContent = '🏆';
+                comment.textContent = '表現非常優秀！再多練習一次就能拿滿分囉！';
+            } else {
+                trophy.textContent = '💪';
+                comment.textContent = '繼續加油！記住：代表「未知數量」的字母才是代數符號喔！';
+            }
+        }
+
+        function restartCurrentMode() {
+            startGame(currentMode);
+        }
+
+        function goHome() {
+            document.getElementById('quizScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
